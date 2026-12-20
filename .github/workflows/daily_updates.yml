@@ -2,9 +2,7 @@ name: Daily Morning & Night Weather + Power Bot
 
 on:
   schedule:
-    # প্রতিদিন সকাল ৭:৩০ BST (UTC 01:30) — সকালের পূর্ণাঙ্গ আবহাওয়া + আসন্ন বিদ্যুৎ আপডেট
     - cron: '30 1 * * *'
-    # প্রতিদিন রাত ৮:৩০ BST (UTC 14:30) — রাতের আসন্ন বিদ্যুৎ নোটিশ + ঝড়-বৃষ্টি আপডেট
     - cron: '30 14 * * *'
   workflow_dispatch:
     inputs:
@@ -29,16 +27,23 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Python dependencies
-        run: |
-          pip install -r requirements.txt
-          playwright install chromium
-
-      - name: Run Morning or Night Update
+      - name: Install & Run Morning or Night Update
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
+          BOT_PATH=$(find . -name 'bot.py' | head -n 1)
+          if [ -z "$BOT_PATH" ]; then
+            echo "ERROR: bot.py পাওয়া যায়নি!"
+            exit 1
+          fi
+          BOT_DIR=$(dirname "$BOT_PATH")
+          echo "Found bot in: $BOT_DIR"
+          cd "$BOT_DIR"
+
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             MODE="${{ github.event.inputs.mode }}"
           elif [ "${{ github.event.schedule }}" = "30 14 * * *" ]; then
