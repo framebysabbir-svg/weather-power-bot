@@ -1,18 +1,26 @@
-name: Daily Morning & Night Weather + Power Bot
+name: Daily Weather, Power & Telecom Safety Bot
 
 on:
   schedule:
+    # ১. সকাল ৭:৩০ BST (UTC 01:30) — আবহাওয়া ও আসন্ন বিদ্যুৎ আপডেট
     - cron: '30 1 * * *'
+    # ২. সকাল ৮:০০ BST (UTC 02:00) — টেলিকম সাইট বের হওয়া ও PG সেফটি ফটোকার্ড
+    - cron: '0 2 * * *'
+    # ৩. বিকাল ৬:০০ BST (UTC 12:00) — টেলিকম সাইট ক্লোজিং চেকলিস্ট ফটোকার্ড
+    - cron: '0 12 * * *'
+    # ৪. রাত ৮:৩০ BST (UTC 14:30) — রাতের আসন্ন বিদ্যুৎ নোটিশ ও ঝড়-বৃষ্টি আপডেট
     - cron: '30 14 * * *'
   workflow_dispatch:
     inputs:
       mode:
-        description: 'কোন আপডেটটি এখন টেস্ট করবেন?'
+        description: 'কোন ফটোকার্ডটি এখন টেস্ট করবেন?'
         required: true
-        default: 'morning'
+        default: 'telecom_morning'
         type: choice
         options:
           - morning
+          - telecom_morning
+          - telecom_evening
           - night
 
 jobs:
@@ -27,7 +35,7 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install & Run Morning or Night Update
+      - name: Install & Run Bot
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -46,10 +54,15 @@ jobs:
 
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             MODE="${{ github.event.inputs.mode }}"
+          elif [ "${{ github.event.schedule }}" = "0 2 * * *" ]; then
+            MODE="telecom_morning"
+          elif [ "${{ github.event.schedule }}" = "0 12 * * *" ]; then
+            MODE="telecom_evening"
           elif [ "${{ github.event.schedule }}" = "30 14 * * *" ]; then
             MODE="night"
           else
             MODE="morning"
           fi
+
           echo "Running mode: $MODE"
           python bot.py --mode "$MODE"
