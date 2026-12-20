@@ -881,28 +881,47 @@ def render_html_to_png(html_content: str, out_path: Path, width: int = 1200, hei
     tmp_html.unlink(missing_ok=True)
 
 
+def get_target_chat_ids() -> list[str]:
+    raw = TELEGRAM_CHAT_ID or ""
+    return [cid.strip() for cid in re.split(r"[,;\n]+", raw) if cid.strip()]
+
+
 def send_telegram_photo(png_path: Path, caption: str) -> None:
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendPhoto"
-    with open(png_path, "rb") as f:
-        r = requests.post(
-            url,
-            data={"chat_id": TELEGRAM_CHAT_ID, "caption": caption, "parse_mode": "HTML"},
-            files={"photo": (png_path.name, f, "image/png")},
-            timeout=30,
-        )
-    if r.status_code != 200:
-        raise RuntimeError(f"Telegram sendPhoto error: {r.text}")
+    chat_ids = get_target_chat_ids()
+    errors = []
+    for cid in chat_ids:
+        with open(png_path, "rb") as f:
+            r = requests.post(
+                url,
+                data={"chat_id": cid, "caption": caption, "parse_mode": "HTML"},
+                files={"photo": (png_path.name, f, "image/png")},
+                timeout=30,
+            )
+        if r.status_code != 200:
+            errors.append(f"chat_id={cid}: {r.text}")
+        else:
+            print(f"[OK] Photo sent to {cid}")
+    if errors:
+        raise RuntimeError("Telegram sendPhoto error(s): " + " | ".join(errors))
 
 
 def send_telegram_message(text: str) -> None:
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-    r = requests.post(
-        url,
-        json={"chat_id": TELEGRAM_CHAT_ID, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True},
-        timeout=30,
-    )
-    if r.status_code != 200:
-        raise RuntimeError(f"Telegram sendMessage error: {r.text}")
+    chat_ids = get_target_chat_ids()
+    errors = []
+    for cid in chat_ids:
+        r = requests.post(
+            url,
+            json={"chat_id": cid, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True},
+            timeout=30,
+        )
+        if r.status_code != 200:
+            errors.append(f"chat_id={cid}: {r.text}")
+        else:
+            print(f"[OK] Message sent to {cid}")
+    if errors:
+        raise RuntimeError("Telegram sendMessage error(s): " + " | ".join(errors))
 
 
 def format_morning_report(weather_list: list[dict], notices: list[dict], dt_info: dict) -> tuple[str, str]:
